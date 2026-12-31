@@ -1,1 +1,19 @@
-
+{
+  "name": "LashQC — Инспекция ресниц",
+  "short_name": "LashQC",
+  "description": "Offline-first трекер контроля качества ресниц, пучков и клея по стандартам AQL",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Cpath d='M128 272c48-64 208-64 256 0' stroke='%2338bdf8' stroke-width='28' fill='none' stroke-linecap='round'/%3E%3Cpath d='M168 244l-24-48M212 228l-12-56M256 224v-60M300 228l12-56M344 244l24-48' stroke='%23f8fafc' stroke-width='22' stroke-linecap='round'/%3E%3Ccircle cx='384' cy='368' r='64' fill='%2310b981'/%3E%3Cpath d='M356 368l20 20 38-38' stroke='%23ffffff' stroke-width='16' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
