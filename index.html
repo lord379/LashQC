@@ -3,11 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#E7E3DC" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="LashQC" />
-  <title>LashQC — Трекер инспекции</title>
+  <title>LashQC — Инспекция качества</title>
+  <link rel="preconnect" href="https://googleapis.com" />
+  <link rel="preconnect" href="https://gstatic.com" crossorigin />
+  <link href="https://googleapis.com" rel="stylesheet" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
 </head>
@@ -17,7 +20,7 @@
     <header class="topbar">
       <div class="topbar-main">
         <div class="brand">
-          <span class="brand-badge">QC</span>
+          <span class="brand-badge">QC·26</span>
           <div>
             <h1 id="appTitle" class="app-title editable-title" title="Нажмите, чтобы переименовать">LashQC Inspector</h1>
             <span id="offlineStatus" class="status-pill online">Offline Ready</span>
@@ -25,13 +28,13 @@
         </div>
         <div class="topbar-actions">
           <button id="btnOpenSettings" class="icon-btn" aria-label="Конструктор дефектов" title="Настроить справочник дефектов">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
             </svg>
           </button>
           <button id="btnOpenBackup" class="icon-btn" aria-label="Резервная копия JSON" title="Экспорт / Импорт базы">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
               <line x1="12" y1="15" x2="12" y2="3"/>
@@ -43,7 +46,7 @@
       <!-- Селектор партий -->
       <div class="batch-bar">
         <select id="batchSelect" class="batch-select" aria-label="Выбор партии"></select>
-        <button id="btnNewBatch" class="btn btn-sm btn-primary">+ Партия</button>
+        <button id="btnNewBatch" class="btn btn-sm btn-dark">+ Партия</button>
       </div>
     </header>
 
@@ -53,17 +56,29 @@
       <section class="card batch-card">
         <div class="card-header-row">
           <input type="text" id="batchNameInput" class="inline-title-input" placeholder="Название партии / Фабрика / Инвойс" />
-          <button id="btnDeleteBatch" class="btn-text-danger" title="Удалить партию">Удалить</button>
+          <button id="btnDeleteBatch" class="btn-text-danger" title="Удалить партию">УДАЛИТЬ</button>
         </div>
 
         <div class="batch-meta-grid">
           <div class="field-group">
             <label for="batchDateInput">Дата инспекции</label>
-            <input type="date" id="batchDateInput" class="input-control" />
+            <input type="date" id="batchDateInput" class="input-control mono" />
           </div>
           <div class="field-group">
             <label for="batchTotalQtyInput">Объем партии (шт.)</label>
-            <input type="number" id="batchTotalQtyInput" class="input-control" min="0" inputmode="numeric" placeholder="Напр. 50000" />
+            <input type="number" id="batchTotalQtyInput" class="input-control mono" min="0" inputmode="numeric" placeholder="50000" />
+          </div>
+        </div>
+
+        <!-- Пороги допустимого брака AQL -->
+        <div class="batch-meta-grid limits-grid">
+          <div class="field-group">
+            <label for="minorLimitInput">Лимит некрит. (%)</label>
+            <input type="number" id="minorLimitInput" class="input-control mono" min="0" max="100" step="0.1" inputmode="decimal" placeholder="4.0" />
+          </div>
+          <div class="field-group">
+            <label for="criticalLimitInput">Лимит крит. (%)</label>
+            <input type="number" id="criticalLimitInput" class="input-control mono" min="0" max="100" step="0.1" inputmode="decimal" placeholder="1.5" />
           </div>
         </div>
 
@@ -71,40 +86,46 @@
         <div id="aqlBanner" class="aql-banner">
           <div class="aql-row">
             <div>
-              <span class="aql-label">Норма выборки (ISO 2859-1, Уровень II):</span>
-              <strong id="aqlSampleText" class="aql-value">—</strong>
+              <span class="aql-label">НОРМА ВЫБОРКИ · ISO 2859-1 (II):</span>
+              <strong id="aqlSampleText" class="aql-value mono">—</strong>
             </div>
-            <span id="aqlCodeBadge" class="aql-badge">Код —</span>
+            <span id="aqlCodeBadge" class="aql-badge mono">КОД —</span>
           </div>
           <div class="aql-subrow">
-            <span>Разрушающий тест (клей / пучок): <strong id="destructiveTestText">1–3 шт. на каждый SKU</strong></span>
+            <span>Разрушающий тест (клей / пучок): <strong id="destructiveTestText" class="mono">1–3 шт. на SKU</strong></span>
           </div>
         </div>
 
-        <!-- Общая сводка по партии -->
+        <!-- Общая сводка по партии с индикацией статуса -->
         <div class="batch-summary-grid">
-          <div class="stat-box">
-            <span class="stat-label">Проверено</span>
-            <strong id="batchCheckedTotal" class="stat-num">0</strong>
-            <span id="batchCheckedHint" class="stat-sub">из 0 по норме</span>
+          <div id="boxCheckedStat" class="stat-box">
+            <span class="stat-label">ПРОВЕРЕНО</span>
+            <strong id="batchCheckedTotal" class="stat-num mono">0</strong>
+            <span id="batchCheckedHint" class="stat-sub mono">из 0 по норме</span>
           </div>
-          <div class="stat-box stat-minor">
-            <span class="stat-label" id="summaryMinorLabel">Некритичный</span>
-            <strong id="batchMinorTotal" class="stat-num">0</strong>
-            <span id="batchMinorPct" class="stat-sub">0.0% выб. / 0 шт. парт.</span>
+          <div id="boxMinorStat" class="stat-box status-ok">
+            <div class="stat-top-row">
+              <span class="stat-label" id="summaryMinorLabel">НЕКРИТ.</span>
+              <span id="badgeMinorStatus" class="limit-tag mono">НОРМА</span>
+            </div>
+            <strong id="batchMinorTotal" class="stat-num mono">0</strong>
+            <span id="batchMinorPct" class="stat-sub mono">0.0% / лимит 4.0%</span>
           </div>
-          <div class="stat-box stat-critical">
-            <span class="stat-label" id="summaryCriticalLabel">Критичный</span>
-            <strong id="batchCriticalTotal" class="stat-num">0</strong>
-            <span id="batchCriticalPct" class="stat-sub">0.0% выб. / 0 шт. парт.</span>
+          <div id="boxCriticalStat" class="stat-box status-ok">
+            <div class="stat-top-row">
+              <span class="stat-label" id="summaryCriticalLabel">КРИТИЧ.</span>
+              <span id="badgeCriticalStatus" class="limit-tag mono">НОРМА</span>
+            </div>
+            <strong id="batchCriticalTotal" class="stat-num mono">0</strong>
+            <span id="batchCriticalPct" class="stat-sub mono">0.0% / лимит 1.5%</span>
           </div>
         </div>
       </section>
 
       <!-- Панель управления SKU -->
       <div class="section-toolbar">
-        <h2 class="section-heading">Позиции (SKU) в партии</h2>
-        <button id="btnAddSku" class="btn btn-sm btn-accent">+ Добавить SKU</button>
+        <h2 class="section-heading">Позиции (SKU)</h2>
+        <button id="btnAddSku" class="btn btn-sm btn-pink">+ Добавить SKU</button>
       </div>
 
       <!-- Список карточек SKU -->
@@ -113,8 +134,8 @@
 
     <!-- Нижняя панель быстрого экспорта отчета -->
     <footer class="bottom-bar">
-      <button id="btnOpenReport" class="btn btn-primary btn-block">
-        Сформировать краткий отчет
+      <button id="btnOpenReport" class="btn btn-pink btn-block">
+        Сформировать краткий отчет ↗
       </button>
     </footer>
   </div>
@@ -123,11 +144,11 @@
   <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3>Конструктор таблицы брака</h3>
+        <h3>Конструктор таблицы</h3>
         <button class="icon-btn close-modal" data-close="settingsModal">&times;</button>
       </div>
       <div class="modal-body">
-        <p class="helper-text">Настройте названия двух столбцов брака, добавляйте свои пункты дефектов или меняйте их порядок.</p>
+        <p class="helper-text">Настройте названия столбцов, добавляйте пункты дефектов или меняйте их порядок.</p>
 
         <div class="field-group">
           <label for="minorColTitleInput">Название 1-го столбца (некритичный)</label>
@@ -158,8 +179,8 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button id="btnResetDefaults" class="btn btn-sm btn-outline">Сбросить к стандарту</button>
-        <button class="btn btn-sm btn-primary close-modal" data-close="settingsModal">Готово</button>
+        <button id="btnResetDefaults" class="btn btn-sm btn-outline">Сбросить</button>
+        <button class="btn btn-sm btn-dark close-modal" data-close="settingsModal">Готово</button>
       </div>
     </div>
   </div>
@@ -172,10 +193,10 @@
         <button class="icon-btn close-modal" data-close="reportModal">&times;</button>
       </div>
       <div class="modal-body">
-        <textarea id="reportOutputText" class="report-textarea" readonly></textarea>
+        <textarea id="reportOutputText" class="report-textarea mono" readonly></textarea>
       </div>
       <div class="modal-footer">
-        <button id="btnCopyReport" class="btn btn-primary btn-block">Скопировать в буфер</button>
+        <button id="btnCopyReport" class="btn btn-pink btn-block">Скопировать в буфер</button>
       </div>
     </div>
   </div>
@@ -188,9 +209,9 @@
         <button class="icon-btn close-modal" data-close="backupModal">&times;</button>
       </div>
       <div class="modal-body">
-        <p class="helper-text">Все данные автоматически сохраняются в памяти телефона (localStorage). Вы можете выгрузить файл или восстановить базу.</p>
+        <p class="helper-text">Данные хранятся локально в браузере (localStorage). Вы можете сохранить базу в файл или восстановить её.</p>
         <div class="backup-actions">
-          <button id="btnExportJson" class="btn btn-primary btn-block">Скачать резервную копию (.json)</button>
+          <button id="btnExportJson" class="btn btn-dark btn-block">Скачать резервную копию (.json)</button>
           <label class="btn btn-outline btn-block file-upload-label">
             Загрузить из файла (.json)
             <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
@@ -201,7 +222,7 @@
   </div>
 
   <!-- Уведомление (Toast) -->
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden mono"></div>
 
   <script src="./app.js"></script>
 </body>
