@@ -1,9 +1,8 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'lash_qc_inspector_state_v1';
+  const STORAGE_KEY = 'lash_qc_inspector_state_v2';
 
-  // Таблица выборки ISO 2859-1 (ANSI/ASQ Z1.4), Общий уровень инспекции II
   const ISO_2859_LEVEL_II = [
     { min: 2, max: 8, code: 'A', sample: 2 },
     { min: 9, max: 15, code: 'B', sample: 3 },
@@ -54,13 +53,7 @@
   }
 
   function createDefaultSku(name = 'SKU #1 (C 0.10 10mm)', batchQty = 5000, checkedQty = 50) {
-    return {
-      id: uid('sku'),
-      name,
-      batchQty,
-      checkedQty,
-      counts: {}
-    };
+    return { id: uid('sku'), name, batchQty, checkedQty, counts: {} };
   }
 
   function createDefaultBatch(name = 'Партия #1 — Пинду', totalQty = 50000) {
@@ -69,6 +62,8 @@
       name,
       date: getTodayISO(),
       totalQty,
+      minorLimit: 4.0,
+      criticalLimit: 1.5,
       skus: [
         createDefaultSku('Ресницы C 0.10 10mm', 25000, 250),
         createDefaultSku('Ресницы D 0.07 MIX 7-13', 25000, 250)
@@ -78,31 +73,28 @@
 
   function createInitialState() {
     const firstBatch = createDefaultBatch();
-    return {
-      config: getDefaultConfig(),
-      activeBatchId: firstBatch.id,
-      batches: [firstBatch]
-    };
+    return { config: getDefaultConfig(), activeBatchId: firstBatch.id, batches: [firstBatch] };
   }
 
   let state = loadState();
 
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('lash_qc_inspector_state_v1');
       if (!raw) return createInitialState();
       const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.batches) || !parsed.config) {
-        return createInitialState();
-      }
+      if (!parsed || !Array.isArray(parsed.batches) || !parsed.config) return createInitialState();
       if (parsed.batches.length === 0) {
         const b = createDefaultBatch();
         parsed.batches.push(b);
         parsed.activeBatchId = b.id;
       }
+      parsed.batches.forEach((b) => {
+        if (typeof b.minorLimit !== 'number') b.minorLimit = 4.0;
+        if (typeof b.criticalLimit !== 'number') b.criticalLimit = 1.5;
+      });
       return parsed;
     } catch (e) {
-      console.error('Ошибка чтения localStorage:', e);
       return createInitialState();
     }
   }
@@ -111,7 +103,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
-      showToast('Ошибка сохранения в память телефона');
+      showToast('Ошибка сохранения в память');
     }
   }
 
@@ -133,9 +125,29 @@
     return { code: row.code, sample: Math.min(num, row.sample) };
   }
 
+  function getPercentValue(part, whole) {
+    if (!whole || whole <= 0) return 0;
+    return (part / whole) * 100;
+  }
+
   function formatPercent(part, whole) {
-    if (!whole || whole <= 0) return '0.0%';
-    return ((part / whole) * 100).toFixed(1) + '%';
+    return getPercentValue(part, whole).toFixed(1) + '%';
+  }
+
+  function getLimitStatus(pct, limit) {
+    const lim = Number(limit);
+    if (isNaN(lim) || lim <= 0) {
+      return pct > 0
+        ? { cls: 'status-danger', label: 'ПРЕВЫШЕН', exceeded: true }
+        : { cls: 'status-ok', label: 'НОРМА', exceeded: false };
+    }
+    if (pct > lim) {
+      return { cls: 'status-danger', label: 'ПРЕВЫШЕН', exceeded: true };
+    }
+    if (pct >= lim * 0.75 && pct > 0) {
+      return { cls: 'status-warn', label: 'БЛИЗКО', exceeded: false };
+    }
+    return { cls: 'status-ok', label: 'НОРМА', exceeded: false };
   }
 
   function estimateBatchDefects(defectCount, checkedQty, totalQty) {
@@ -146,12 +158,8 @@
   function getSkuTotals(sku) {
     let minor = 0;
     let critical = 0;
-    state.config.minorDefects.forEach((d) => {
-      minor += Number(sku.counts[d.id]) || 0;
-    });
-    state.config.criticalDefects.forEach((d) => {
-      critical += Number(sku.counts[d.id]) || 0;
-    });
+    state.config.minorDefects.forEach((d) => { minor += Number(sku.counts[d.id]) || 0; });
+    state.config.criticalDefects.forEach((d) => { critical += Number(sku.counts[d.id]) || 0; });
     return { minor, critical };
   }
 
@@ -161,11 +169,9 @@
     el.textContent = msg;
     el.classList.remove('hidden');
     clearTimeout(el._timer);
-    el._timer = setTimeout(() => {
-      el.classList.add('hidden');
-    }, 2400);
+    el._timer = setTimeout(() => el.classList.add('hidden'), 2400);
   }
-  // --- Рендер главного экрана ---
+
   function render() {
     const batch = getActiveBatch();
     if (!batch) return;
@@ -174,7 +180,6 @@
     document.getElementById('summaryMinorLabel').textContent = state.config.minorColumnTitle;
     document.getElementById('summaryCriticalLabel').textContent = state.config.criticalColumnTitle;
 
-    // Селектор партий
     const batchSelect = document.getElementById('batchSelect');
     batchSelect.innerHTML = '';
     state.batches.forEach((b) => {
@@ -185,24 +190,23 @@
       batchSelect.appendChild(opt);
     });
 
-    // Поля партии
     document.getElementById('batchNameInput').value = batch.name || '';
     document.getElementById('batchDateInput').value = batch.date || getTodayISO();
     document.getElementById('batchTotalQtyInput').value = batch.totalQty || '';
+    document.getElementById('minorLimitInput').value = batch.minorLimit ?? 4.0;
+    document.getElementById('criticalLimitInput').value = batch.criticalLimit ?? 1.5;
 
-    // Расчет ISO 2859-1 (AQL Level II)
     const aql = calculateISO2859(batch.totalQty);
     document.getElementById('aqlSampleText').textContent =
       aql.sample > 0 ? `${aql.sample.toLocaleString('ru-RU')} шт.` : 'Введите объем партии';
-    document.getElementById('aqlCodeBadge').textContent = `Код ${aql.code}`;
+    document.getElementById('aqlCodeBadge').textContent = `КОД ${aql.code}`;
 
     const skuCount = batch.skus.length;
     document.getElementById('destructiveTestText').textContent =
       skuCount > 0
-        ? `1–3 шт. на SKU (итого ${skuCount}–${skuCount * 3} шт. на партию)`
+        ? `1–3 шт. на SKU (итого ${skuCount}–${skuCount * 3} шт.)`
         : '1–3 шт. на каждый SKU';
 
-    // Подсчет итогов по всем SKU в партии
     let sumChecked = 0;
     let sumMinor = 0;
     let sumCritical = 0;
@@ -218,16 +222,27 @@
     const estMinorBatch = estimateBatchDefects(sumMinor, sumChecked, totalBatchQty);
     const estCriticalBatch = estimateBatchDefects(sumCritical, sumChecked, totalBatchQty);
 
+    const minorPctVal = getPercentValue(sumMinor, sumChecked);
+    const critPctVal = getPercentValue(sumCritical, sumChecked);
+    const minorStatus = getLimitStatus(minorPctVal, batch.minorLimit);
+    const critStatus = getLimitStatus(critPctVal, batch.criticalLimit);
+
     document.getElementById('batchCheckedTotal').textContent = sumChecked.toLocaleString('ru-RU');
     document.getElementById('batchCheckedHint').textContent = `из ${aql.sample.toLocaleString('ru-RU')} по норме`;
 
+    const boxMinor = document.getElementById('boxMinorStat');
+    boxMinor.className = `stat-box ${minorStatus.cls}`;
+    document.getElementById('badgeMinorStatus').textContent = minorStatus.label;
     document.getElementById('batchMinorTotal').textContent = sumMinor.toLocaleString('ru-RU');
     document.getElementById('batchMinorPct').textContent =
-      `${formatPercent(sumMinor, sumChecked)} выб. / ~${estMinorBatch.toLocaleString('ru-RU')} шт. парт.`;
+      `${minorPctVal.toFixed(1)}% / лимит ${batch.minorLimit}% · ~${estMinorBatch.toLocaleString('ru-RU')} шт.`;
 
+    const boxCrit = document.getElementById('boxCriticalStat');
+    boxCrit.className = `stat-box ${critStatus.cls}`;
+    document.getElementById('badgeCriticalStatus').textContent = critStatus.label;
     document.getElementById('batchCriticalTotal').textContent = sumCritical.toLocaleString('ru-RU');
     document.getElementById('batchCriticalPct').textContent =
-      `${formatPercent(sumCritical, sumChecked)} выб. / ~${estCriticalBatch.toLocaleString('ru-RU')} шт. парт.`;
+      `${critPctVal.toFixed(1)}% / лимит ${batch.criticalLimit}% · ~${estCriticalBatch.toLocaleString('ru-RU')} шт.`;
 
     renderSkuList(batch);
   }
@@ -240,7 +255,7 @@
       container.innerHTML = `
         <div class="empty-state">
           <p>В этой партии пока нет ни одного SKU.</p>
-          <p style="margin-top:6px;font-size:13px;">Нажмите <strong>«+ Добавить SKU»</strong>, чтобы начать проверку.</p>
+          <p style="margin-top:6px;font-size:12px;">Нажмите <strong>«+ Добавить SKU»</strong>, чтобы начать проверку.</p>
         </div>
       `;
       return;
@@ -255,6 +270,11 @@
       const estSkuMinor = estimateBatchDefects(totals.minor, skuChecked, skuBatch);
       const estSkuCritical = estimateBatchDefects(totals.critical, skuChecked, skuBatch);
 
+      const skuMinorPct = getPercentValue(totals.minor, skuChecked);
+      const skuCritPct = getPercentValue(totals.critical, skuChecked);
+      const minorSt = getLimitStatus(skuMinorPct, batch.minorLimit);
+      const critSt = getLimitStatus(skuCritPct, batch.criticalLimit);
+
       const card = document.createElement('article');
       card.className = 'sku-card';
       card.dataset.skuId = sku.id;
@@ -264,23 +284,23 @@
           <div class="sku-title-row">
             <input type="text" class="sku-name-input" data-field="name" value="${escapeHtml(sku.name)}" placeholder="Название SKU / Артикул" />
             <div class="sku-order-btns">
-              <button class="mini-icon-btn" data-action="move-sku-up" ${idx === 0 ? 'disabled' : ''} title="Выше">↑</button>
-              <button class="mini-icon-btn" data-action="move-sku-down" ${idx === batch.skus.length - 1 ? 'disabled' : ''} title="Ниже">↓</button>
-              <button class="mini-icon-btn danger" data-action="delete-sku" title="Удалить SKU">✕</button>
+              <button class="mini-icon-btn" data-action="move-sku-up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+              <button class="mini-icon-btn" data-action="move-sku-down" ${idx === batch.skus.length - 1 ? 'disabled' : ''}>↓</button>
+              <button class="mini-icon-btn danger" data-action="delete-sku">✕</button>
             </div>
           </div>
           <div class="sku-numbers-grid">
             <div class="sku-num-field">
-              <label>В партии (шт.)</label>
+              <label>В партии</label>
               <input type="number" inputmode="numeric" min="0" data-field="batchQty" value="${sku.batchQty || ''}" placeholder="0" />
             </div>
             <div class="sku-num-field">
-              <label>Проверено (шт.)</label>
+              <label>Проверено</label>
               <input type="number" inputmode="numeric" min="0" data-field="checkedQty" value="${sku.checkedQty || ''}" placeholder="0" />
             </div>
             <div class="sku-num-field">
-              <label>Норма AQL II</label>
-              <input type="text" readonly value="${skuAql.sample} шт." tabindex="-1" style="background:#f1f5f9;color:#0369a1;" />
+              <label>Норма AQL</label>
+              <input type="text" readonly value="${skuAql.sample} шт." tabindex="-1" style="background:#EFECE6;" />
             </div>
           </div>
         </div>
@@ -304,15 +324,21 @@
         </div>
 
         <div class="sku-footer">
-          <div class="sku-total-pill minor">
-            <span>${escapeHtml(state.config.minorColumnTitle)}:</span>
-            <strong>${totals.minor} шт. (${formatPercent(totals.minor, skuChecked)})</strong>
-            <span>На партию SKU: ~${estSkuMinor} шт.</span>
+          <div class="sku-total-pill ${minorSt.cls}">
+            <div class="sku-pill-head">
+              <span>${escapeHtml(state.config.minorColumnTitle)}</span>
+              <span class="limit-tag">${minorSt.label}</span>
+            </div>
+            <strong>${totals.minor} шт. (${skuMinorPct.toFixed(1)}%)</strong>
+            <span class="mono" style="font-size:10px;">Партия SKU: ~${estSkuMinor} шт.</span>
           </div>
-          <div class="sku-total-pill critical">
-            <span>${escapeHtml(state.config.criticalColumnTitle)}:</span>
-            <strong>${totals.critical} шт. (${formatPercent(totals.critical, skuChecked)})</strong>
-            <span>На партию SKU: ~${estSkuCritical} шт.</span>
+          <div class="sku-total-pill ${critSt.cls}">
+            <div class="sku-pill-head">
+              <span>${escapeHtml(state.config.criticalColumnTitle)}</span>
+              <span class="limit-tag">${critSt.label}</span>
+            </div>
+            <strong>${totals.critical} шт. (${skuCritPct.toFixed(1)}%)</strong>
+            <span class="mono" style="font-size:10px;">Партия SKU: ~${estSkuCritical} шт.</span>
           </div>
         </div>
       `;
@@ -336,13 +362,11 @@
     `;
   }
 
-  // --- Конструктор справочника дефектов ---
   function renderConstructor() {
     document.getElementById('minorColTitleInput').value = state.config.minorColumnTitle;
     document.getElementById('criticalColTitleInput').value = state.config.criticalColumnTitle;
     document.getElementById('constructorMinorHeading').textContent = `Пункты: ${state.config.minorColumnTitle}`;
     document.getElementById('constructorCriticalHeading').textContent = `Пункты: ${state.config.criticalColumnTitle}`;
-
     renderDefectEditorList('minorDefectsEditor', state.config.minorDefects, 'minor');
     renderDefectEditorList('criticalDefectsEditor', state.config.criticalDefects, 'critical');
   }
@@ -363,7 +387,6 @@
     });
   }
 
-  // --- Генерация краткого отчета ---
   function generateShortReport() {
     const batch = getActiveBatch();
     if (!batch) return '';
@@ -382,6 +405,11 @@
       totalMinor += t.minor;
       totalCritical += t.critical;
 
+      const mPct = getPercentValue(t.minor, checked);
+      const cPct = getPercentValue(t.critical, checked);
+      const mWarn = mPct > batch.minorLimit ? ' [ПРЕВЫШЕН ЛИМИТ!]' : '';
+      const cWarn = cPct > batch.criticalLimit ? ' [ПРЕВЫШЕН ЛИМИТ!]' : '';
+
       const minorDetails = state.config.minorDefects
         .filter((d) => (Number(sku.counts[d.id]) || 0) > 0)
         .map((d) => `   · ${d.label}: ${sku.counts[d.id]} шт.`)
@@ -394,9 +422,9 @@
 
       let block = `${i + 1}. ${sku.name || 'Без названия'}\n`;
       block += `   Партия SKU: ${bQty.toLocaleString('ru-RU')} шт. | Проверено: ${checked.toLocaleString('ru-RU')} шт.\n`;
-      block += `   ${state.config.minorColumnTitle}: ${t.minor} шт. (${formatPercent(t.minor, checked)})\n`;
+      block += `   ${state.config.minorColumnTitle}: ${t.minor} шт. (${mPct.toFixed(1)}%)${mWarn}\n`;
       if (minorDetails) block += `${minorDetails}\n`;
-      block += `   ${state.config.criticalColumnTitle}: ${t.critical} шт. (${formatPercent(t.critical, checked)})`;
+      block += `   ${state.config.criticalColumnTitle}: ${t.critical} шт. (${cPct.toFixed(1)}%)${cWarn}`;
       if (critDetails) block += `\n${critDetails}`;
       return block;
     });
@@ -404,8 +432,13 @@
     const batchQty = Number(batch.totalQty) || 0;
     const estMinor = estimateBatchDefects(totalMinor, totalChecked, batchQty);
     const estCrit = estimateBatchDefects(totalCritical, totalChecked, batchQty);
+    const totalMinorPct = getPercentValue(totalMinor, totalChecked);
+    const totalCritPct = getPercentValue(totalCritical, totalChecked);
 
-    const lines = [
+    const minorVerdict = totalMinorPct > batch.minorLimit ? 'ПРЕВЫШЕН ЛИМИТ' : 'В НОРМЕ';
+    const critVerdict = totalCritPct > batch.criticalLimit ? 'ПРЕВЫШЕН ЛИМИТ' : 'В НОРМЕ';
+
+    return [
       `ОТЧЕТ ИНСПЕКЦИИ КАЧЕСТВА (QC)`,
       `Дата: ${batch.date || getTodayISO()}`,
       `Партия: ${batch.name || 'Без названия'}`,
@@ -413,14 +446,12 @@
       `Всего SKU: ${batch.skus.length} | Фактически проверено: ${totalChecked.toLocaleString('ru-RU')} шт.`,
       `----------------------------------------`,
       `ИТОГО ПО ПАРТИИ:`,
-      `• ${state.config.minorColumnTitle}: ${totalMinor} шт. (${formatPercent(totalMinor, totalChecked)} от выборки | ~${estMinor.toLocaleString('ru-RU')} шт. на партию)`,
-      `• ${state.config.criticalColumnTitle}: ${totalCritical} шт. (${formatPercent(totalCritical, totalChecked)} от выборки | ~${estCrit.toLocaleString('ru-RU')} шт. на партию)`,
+      `• ${state.config.minorColumnTitle}: ${totalMinor} шт. (${totalMinorPct.toFixed(1)}% / лимит ${batch.minorLimit}% — ${minorVerdict}) | ~${estMinor.toLocaleString('ru-RU')} шт. на партию`,
+      `• ${state.config.criticalColumnTitle}: ${totalCritical} шт. (${totalCritPct.toFixed(1)}% / лимит ${batch.criticalLimit}% — ${critVerdict}) | ~${estCrit.toLocaleString('ru-RU')} шт. на партию`,
       `----------------------------------------`,
       `ДЕТАЛИЗАЦИЯ ПО SKU:`,
       skuLines.length > 0 ? skuLines.join('\n\n') : 'Нет добавленных SKU.'
-    ];
-
-    return lines.join('\n');
+    ].join('\n');
   }
 
   function escapeHtml(str) {
@@ -431,9 +462,7 @@
       .replace(/"/g, '&quot;');
   }
 
-  // --- Обработчики событий ---
   function bindEvents() {
-    // Переименование заголовка приложения по клику
     document.getElementById('appTitle').addEventListener('click', () => {
       const next = prompt('Название трекера:', state.config.appTitle);
       if (next && next.trim()) {
@@ -443,14 +472,12 @@
       }
     });
 
-    // Смена партии
     document.getElementById('batchSelect').addEventListener('change', (e) => {
       state.activeBatchId = e.target.value;
       saveState();
       render();
     });
 
-    // Новая партия
     document.getElementById('btnNewBatch').addEventListener('click', () => {
       const num = state.batches.length + 1;
       const newBatch = createDefaultBatch(`Партия #${num}`, 50000);
@@ -461,7 +488,6 @@
       showToast('Создана новая партия');
     });
 
-    // Удаление партии
     document.getElementById('btnDeleteBatch').addEventListener('click', () => {
       if (state.batches.length <= 1) {
         showToast('Нельзя удалить единственную партию');
@@ -476,7 +502,6 @@
       showToast('Партия удалена');
     });
 
-    // Поля текущей партии
     document.getElementById('batchNameInput').addEventListener('input', (e) => {
       const batch = getActiveBatch();
       batch.name = e.target.value;
@@ -499,7 +524,20 @@
       render();
     });
 
-    // Добавление SKU
+    document.getElementById('minorLimitInput').addEventListener('input', (e) => {
+      const batch = getActiveBatch();
+      batch.minorLimit = Math.max(0, parseFloat(e.target.value) || 0);
+      saveState();
+      render();
+    });
+
+    document.getElementById('criticalLimitInput').addEventListener('input', (e) => {
+      const batch = getActiveBatch();
+      batch.criticalLimit = Math.max(0, parseFloat(e.target.value) || 0);
+      saveState();
+      render();
+    });
+
     document.getElementById('btnAddSku').addEventListener('click', () => {
       const batch = getActiveBatch();
       const idx = batch.skus.length + 1;
@@ -509,7 +547,6 @@
       showToast('Добавлен новый SKU');
     });
 
-    // Делегирование событий внутри списка SKU
     const skuContainer = document.getElementById('skuListContainer');
 
     skuContainer.addEventListener('click', (e) => {
@@ -583,14 +620,10 @@
       }
     });
 
-    // Модальные окна
     document.querySelectorAll('.close-modal').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.getElementById(btn.dataset.close).classList.add('hidden');
-      });
+      btn.addEventListener('click', () => document.getElementById(btn.dataset.close).classList.add('hidden'));
     });
 
-    // Открыть конструктор
     document.getElementById('btnOpenSettings').addEventListener('click', () => {
       renderConstructor();
       document.getElementById('settingsModal').classList.remove('hidden');
@@ -650,7 +683,7 @@
         [list[idx + 1], list[idx]] = [list[idx], list[idx + 1]];
       } else if (act === 'del') {
         if (list.length <= 1) {
-          showToast('В столбце должен остаться минимум 1 пункт');
+          showToast('Минимум 1 пункт в столбце');
           return;
         }
         list.splice(idx, 1);
@@ -661,7 +694,7 @@
     });
 
     document.getElementById('btnResetDefaults').addEventListener('click', () => {
-      if (!confirm('Вернуть стандартный список дефектов и заголовки? Цифры в партиях сохранятся.')) return;
+      if (!confirm('Вернуть стандартный справочник дефектов?')) return;
       const def = getDefaultConfig();
       state.config.minorColumnTitle = def.minorColumnTitle;
       state.config.criticalColumnTitle = def.criticalColumnTitle;
@@ -673,7 +706,6 @@
       showToast('Справочник сброшен');
     });
 
-    // Краткий отчет
     document.getElementById('btnOpenReport').addEventListener('click', () => {
       document.getElementById('reportOutputText').value = generateShortReport();
       document.getElementById('reportModal').classList.remove('hidden');
@@ -692,7 +724,6 @@
       }
     });
 
-    // Резервное копирование JSON
     document.getElementById('btnOpenBackup').addEventListener('click', () => {
       document.getElementById('backupModal').classList.remove('hidden');
     });
@@ -725,23 +756,22 @@
           saveState();
           render();
           document.getElementById('backupModal').classList.add('hidden');
-          showToast('База успешно восстановлена');
+          showToast('База восстановлена');
         } catch (err) {
-          alert('Не удалось прочитать файл резервной копии: ' + err.message);
+          alert('Ошибка чтения файла: ' + err.message);
         }
       };
       reader.readAsText(file);
       e.target.value = '';
     });
 
-    // Индикатор сети
     function updateOnlineStatus() {
       const pill = document.getElementById('offlineStatus');
       if (navigator.onLine) {
-        pill.textContent = 'Online · Кэш готов';
+        pill.textContent = 'ONLINE · КЭШ ГОТОВ';
         pill.className = 'status-pill online';
       } else {
-        pill.textContent = 'Offline режим';
+        pill.textContent = 'OFFLINE РЕЖИМ';
         pill.className = 'status-pill offline';
       }
     }
@@ -750,16 +780,12 @@
     updateOnlineStatus();
   }
 
-  // --- Регистрация Service Worker ---
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
-        console.warn('SW registration failed:', err);
-      });
+      navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW failed:', err));
     });
   }
 
-  // Инициализация
   bindEvents();
   render();
 })();
