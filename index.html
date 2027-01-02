@@ -18,10 +18,9 @@
     <header class="topbar">
       <div class="topbar-main">
         <div class="brand">
-          <span class="brand-badge">QC·26</span>
+          <span class="brand-badge">QC·27</span>
           <div>
             <h1 id="appTitle" class="app-title editable-title" title="Нажмите, чтобы переименовать">LashQC Inspector</h1>
-            <span id="offlineStatus" class="status-pill online">Offline Ready</span>
           </div>
         </div>
         <div class="topbar-actions">
@@ -34,7 +33,7 @@
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
             </svg>
           </button>
-          <button id="btnOpenBackup" class="icon-btn" aria-label="Резервная копия JSON" title="Экспорт / Импорт базы">
+          <button id="btnOpenBackup" class="icon-btn" aria-label="Экспорт в Excel или PDF" title="Скачать таблицу / PDF">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
               <polyline points="7 10 12 15 17 10"/>
@@ -53,6 +52,11 @@
 
     <!-- Основной контент -->
     <main class="main-content">
+      <!-- Статус кэша под хедером -->
+      <div class="status-bar-row">
+        <span id="offlineStatus" class="status-pill online">ONLINE · КЭШ ГОТОВ</span>
+      </div>
+
       <!-- Карточка параметров партии и личный калькулятор-подсказка -->
       <section class="card batch-card">
         <div class="card-header-row">
@@ -129,7 +133,7 @@
       <!-- Панель управления SKU -->
       <div class="section-toolbar">
         <h2 class="section-heading">Позиции (SKU)</h2>
-        <button id="btnAddSku" class="btn btn-sm btn-pink">+ Добавить SKU</button>
+        <button type="button" id="btnAddSku" class="btn btn-sm btn-pink">+ Добавить SKU</button>
       </div>
 
       <!-- Список карточек SKU -->
@@ -138,7 +142,7 @@
 
     <!-- Нижняя панель быстрого экспорта отчета -->
     <footer class="bottom-bar">
-      <button id="btnOpenReport" class="btn btn-pink btn-block">
+      <button type="button" id="btnOpenReport" class="btn btn-pink btn-block">
         Отчет и PDF-акт ↗
       </button>
     </footer>
@@ -152,7 +156,7 @@
     <div class="modal-sheet">
       <div class="modal-header">
         <h3>Памятка норм выборки</h3>
-        <button class="icon-btn close-modal" data-close="guideModal">&times;</button>
+        <button type="button" class="icon-btn close-modal" data-close="guideModal">&times;</button>
       </div>
       <div class="modal-body">
         <p class="helper-text">Международный стандарт выборочного контроля <strong>ISO 2859-1 (ANSI/ASQ Z1.4), Уровень II</strong>. Показывает, сколько штук реально нужно проверить от общего объема партии (вместо 10%) и сколько брака допустимо.</p>
@@ -186,7 +190,7 @@
         </table>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-sm btn-dark close-modal" data-close="guideModal">Понятно</button>
+        <button type="button" class="btn btn-sm btn-dark close-modal" data-close="guideModal">Понятно</button>
       </div>
     </div>
   </div>
@@ -196,7 +200,7 @@
     <div class="modal-sheet">
       <div class="modal-header">
         <h3>Конструктор таблицы</h3>
-        <button class="icon-btn close-modal" data-close="settingsModal">&times;</button>
+        <button type="button" class="icon-btn close-modal" data-close="settingsModal">&times;</button>
       </div>
       <div class="modal-body">
         <p class="helper-text">Настройте названия столбцов, добавляйте пункты дефектов или меняйте их порядок.</p>
@@ -216,7 +220,7 @@
         <div class="constructor-section">
           <div class="constructor-header">
             <h4 id="constructorMinorHeading">Пункты: Некритичный брак</h4>
-            <button id="btnAddMinorDefect" class="btn btn-xs btn-outline">+ Пункт</button>
+            <button type="button" id="btnAddMinorDefect" class="btn btn-xs btn-outline">+ Пункт</button>
           </div>
           <div id="minorDefectsEditor" class="defect-editor-list"></div>
         </div>
@@ -224,14 +228,14 @@
         <div class="constructor-section">
           <div class="constructor-header">
             <h4 id="constructorCriticalHeading">Пункты: Критичный брак</h4>
-            <button id="btnAddCriticalDefect" class="btn btn-xs btn-outline">+ Пункт</button>
+            <button type="button" id="btnAddCriticalDefect" class="btn btn-xs btn-outline">+ Пункт</button>
           </div>
           <div id="criticalDefectsEditor" class="defect-editor-list"></div>
         </div>
       </div>
       <div class="modal-footer">
-        <button id="btnResetDefaults" class="btn btn-sm btn-outline">Сбросить</button>
-        <button class="btn btn-sm btn-dark close-modal" data-close="settingsModal">Готово</button>
+        <button type="button" id="btnResetDefaults" class="btn btn-sm btn-outline">Сбросить</button>
+        <button type="button" class="btn btn-sm btn-dark close-modal" data-close="settingsModal">Готово</button>
       </div>
     </div>
   </div>
@@ -241,33 +245,30 @@
     <div class="modal-sheet">
       <div class="modal-header">
         <h3>Отчет по партии</h3>
-        <button class="icon-btn close-modal" data-close="reportModal">&times;</button>
+        <button type="button" class="icon-btn close-modal" data-close="reportModal">&times;</button>
       </div>
       <div class="modal-body">
         <textarea id="reportOutputText" class="report-textarea mono" readonly></textarea>
       </div>
       <div class="modal-footer report-footer-btns">
-        <button id="btnPrintPdf" class="btn btn-dark">Сохранить PDF-акт</button>
-        <button id="btnCopyReport" class="btn btn-pink">Скопировать текст</button>
+        <button type="button" id="btnPrintPdf" class="btn btn-dark">Сохранить PDF-акт</button>
+        <button type="button" id="btnCopyReport" class="btn btn-pink">Скопировать текст</button>
       </div>
     </div>
   </div>
 
-  <!-- Модальное окно: Резервное копирование JSON -->
+  <!-- Модальное окно: Экспорт в Excel (CSV) и PDF -->
   <div id="backupModal" class="modal hidden no-print" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3>Резервная копия (JSON)</h3>
-        <button class="icon-btn close-modal" data-close="backupModal">&times;</button>
+        <h3>Экспорт партии</h3>
+        <button type="button" class="icon-btn close-modal" data-close="backupModal">&times;</button>
       </div>
       <div class="modal-body">
-        <p class="helper-text">Данные хранятся локально в браузере (localStorage). Вы можете сохранить базу в файл или восстановить её.</p>
+        <p class="helper-text">Выгрузите результаты проверки текущей партии в готовом для отправки виде:</p>
         <div class="backup-actions">
-          <button id="btnExportJson" class="btn btn-dark btn-block">Скачать резервную копию (.json)</button>
-          <label class="btn btn-outline btn-block file-upload-label">
-            Загрузить из файла (.json)
-            <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
-          </label>
+          <button type="button" id="btnExportCsv" class="btn btn-dark btn-block">Скачать таблицу Excel (.csv)</button>
+          <button type="button" id="btnExportPdfDirect" class="btn btn-pink btn-block">Сохранить официальный PDF-акт</button>
         </div>
       </div>
     </div>
