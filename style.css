@@ -874,3 +874,158 @@ body {
   border: var(--border);
   border-radius: var(--radius);
 }
+/* Памятка ISO 2859-1 */
+.guide-box {
+  background: var(--surface-alt);
+  border: var(--border);
+  border-radius: 4px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+}
+
+.guide-list {
+  margin-top: 6px;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.iso-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  background: #ffffff;
+}
+
+.iso-table th,
+.iso-table td {
+  border: 1px solid var(--ink);
+  padding: 6px 5px;
+  text-align: center;
+}
+
+.iso-table th {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.iso-table tr.highlight-row {
+  background: var(--pink-soft);
+  font-weight: 800;
+}
+
+.report-footer-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Печатная версия PDF (Акт инспекции Times New Roman, лист A4) */
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 15mm 15mm 15mm 15mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+    font-family: "Times New Roman", Times, serif !important;
+    font-size: 12pt;
+    line-height: 1.35;
+    color: #000000;
+  }
+
+  .pdf-header {
+    text-align: center;
+    border-bottom: 1.5pt solid #000000;
+    padding-bottom: 8pt;
+    margin-bottom: 12pt;
+  }
+
+  .pdf-header h1 {
+    font-size: 16pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    margin: 0 0 4pt;
+  }
+
+  .pdf-header p {
+    font-size: 11pt;
+    margin: 0;
+  }
+
+  .pdf-meta-table,
+  .pdf-sku-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12pt;
+    font-size: 10.5pt;
+  }
+
+  .pdf-meta-table td {
+    border: 0.75pt solid #000000;
+    padding: 5pt 7pt;
+  }
+
+  .pdf-meta-table td.lbl {
+    font-weight: bold;
+    width: 34%;
+    background: #f2f2f2;
+  }
+
+  .pdf-section-title {
+    font-size: 12pt;
+    font-weight: bold;
+    margin: 10pt 0 6pt;
+    text-transform: uppercase;
+  }
+
+  .pdf-sku-table th,
+  .pdf-sku-table td {
+    border: 0.75pt solid #000000;
+    padding: 5pt 6pt;
+    vertical-align: top;
+    text-align: left;
+  }
+
+  .pdf-sku-table th {
+    background: #f2f2f2;
+    font-weight: bold;
+    text-align: center;
+  }
+
+  .pdf-num {
+    text-align: center !important;
+    white-space: nowrap;
+  }
+
+  .pdf-defect-sublist {
+    margin: 3pt 0 0;
+    padding-left: 12pt;
+    font-size: 9.5pt;
+  }
+
+  .pdf-sign-row {
+    margin-top: 24pt;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11pt;
+  }
+}
