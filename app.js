@@ -155,8 +155,9 @@
   function getSkuTotals(sku) {
     let minor = 0;
     let critical = 0;
-    state.config.minorDefects.forEach((d) => { minor += Number(sku.counts[d.id]) || 0; });
-    state.config.criticalDefects.forEach((d) => { critical += Number(sku.counts[d.id]) || 0; });
+    const counts = sku.counts || {};
+    state.config.minorDefects.forEach((d) => { minor += Number(counts[d.id]) || 0; });
+    state.config.criticalDefects.forEach((d) => { critical += Number(counts[d.id]) || 0; });
     return { minor, critical };
   }
 
@@ -173,19 +174,25 @@
     const batch = getActiveBatch();
     if (!batch) return;
 
-    document.getElementById('appTitle').textContent = state.config.appTitle;
-    document.getElementById('summaryMinorLabel').textContent = state.config.minorColumnTitle;
-    document.getElementById('summaryCriticalLabel').textContent = state.config.criticalColumnTitle;
+    const appTitleEl = document.getElementById('appTitle');
+    if (appTitleEl) appTitleEl.textContent = state.config.appTitle;
+
+    const sumMinLbl = document.getElementById('summaryMinorLabel');
+    const sumCritLbl = document.getElementById('summaryCriticalLabel');
+    if (sumMinLbl) sumMinLbl.textContent = state.config.minorColumnTitle;
+    if (sumCritLbl) sumCritLbl.textContent = state.config.criticalColumnTitle;
 
     const batchSelect = document.getElementById('batchSelect');
-    batchSelect.innerHTML = '';
-    state.batches.forEach((b) => {
-      const opt = document.createElement('option');
-      opt.value = b.id;
-      opt.textContent = `${b.name || 'Без названия'} (${b.date || 'без даты'})`;
-      if (b.id === batch.id) opt.selected = true;
-      batchSelect.appendChild(opt);
-    });
+    if (batchSelect) {
+      batchSelect.innerHTML = '';
+      state.batches.forEach((b) => {
+        const opt = document.createElement('option');
+        opt.value = b.id;
+        opt.textContent = `${b.name || 'Без названия'} (${b.date || 'без даты'})`;
+        if (b.id === batch.id) opt.selected = true;
+        batchSelect.appendChild(opt);
+      });
+    }
 
     document.getElementById('batchNameInput').value = batch.name || '';
     document.getElementById('batchDateInput').value = batch.date || getTodayISO();
@@ -198,22 +205,27 @@
     const sampleEl = document.getElementById('aqlSampleText');
     const allowedEl = document.getElementById('aqlAllowedText');
 
-    if (aql.sample > 0) {
-      sampleEl.textContent = `Проверить ${aql.sample.toLocaleString('ru-RU')} шт. (Код ${aql.code})`;
-      const maxMinorPieces = Math.floor((aql.sample * (Number(batch.minorLimit) || 0)) / 100);
-      const maxCritPieces = Math.floor((aql.sample * (Number(batch.criticalLimit) || 0)) / 100);
-      allowedEl.textContent =
-        `Допустимо в выборке: некрит. до ${maxMinorPieces} шт. (${batch.minorLimit}%) · крит. до ${maxCritPieces} шт. (${batch.criticalLimit}%)`;
-    } else {
-      sampleEl.textContent = 'Введите объем партии';
-      allowedEl.textContent = 'Допустимо в выборке: —';
+    if (sampleEl && allowedEl) {
+      if (aql.sample > 0) {
+        sampleEl.textContent = `Проверить ${aql.sample.toLocaleString('ru-RU')} шт. (Код ${aql.code})`;
+        const maxMinorPieces = Math.floor((aql.sample * (Number(batch.minorLimit) || 0)) / 100);
+        const maxCritPieces = Math.floor((aql.sample * (Number(batch.criticalLimit) || 0)) / 100);
+        allowedEl.textContent =
+          `Допустимо в выборке: некрит. до ${maxMinorPieces} шт. (${batch.minorLimit}%) · крит. до ${maxCritPieces} шт. (${batch.criticalLimit}%)`;
+      } else {
+        sampleEl.textContent = 'Введите объем партии';
+        allowedEl.textContent = 'Допустимо в выборке: —';
+      }
     }
 
     const skuCount = batch.skus.length;
-    document.getElementById('destructiveTestText').textContent =
-      skuCount > 0
-        ? `1–3 шт. на SKU (итого ${skuCount}–${skuCount * 3} шт.)`
-        : '1–3 шт. на каждый SKU';
+    const destrEl = document.getElementById('destructiveTestText');
+    if (destrEl) {
+      destrEl.textContent =
+        skuCount > 0
+          ? `1–3 шт. на SKU (итого ${skuCount}–${skuCount * 3} шт.)`
+          : '1–3 шт. на каждый SKU';
+    }
 
     let sumChecked = 0;
     let sumMinor = 0;
@@ -257,9 +269,10 @@
 
   function renderSkuList(batch) {
     const container = document.getElementById('skuListContainer');
+    if (!container) return;
     container.innerHTML = '';
 
-    if (batch.skus.length === 0) {
+    if (!batch.skus || batch.skus.length === 0) {
       container.innerHTML = `
         <div class="empty-state">
           <p>В этой партии пока нет ни одного SKU.</p>
@@ -270,6 +283,7 @@
     }
 
     batch.skus.forEach((sku, idx) => {
+      if (!sku.counts) sku.counts = {};
       const totals = getSkuTotals(sku);
       const skuChecked = Number(sku.checkedQty) || 0;
       const skuBatch = Number(sku.batchQty) || 0;
@@ -356,7 +370,7 @@
   }
 
   function renderDefectControl(sku, defect, type) {
-    const val = Number(sku.counts[defect.id]) || 0;
+    const val = Number((sku.counts && sku.counts[defect.id]) || 0);
     const plusClass = type === 'critical' ? 'plus-critical' : 'plus-minor';
     return `
       <div class="defect-item" data-defect-id="${defect.id}">
@@ -460,6 +474,83 @@
       `ДЕТАЛИЗАЦИЯ ПО SKU:`,
       skuLines.length > 0 ? skuLines.join('\n\n') : 'Нет добавленных SKU.'
     ].join('\n');
+  }
+
+  // Генерация Excel-таблицы (.csv с разделителем ; и BOM для кириллицы)
+  function exportBatchToCsv() {
+    const batch = getActiveBatch();
+    if (!batch) return;
+
+    const sep = ';';
+    const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+    const headers = [
+      '№',
+      'Дата инспекции',
+      'Партия',
+      'Наименование SKU',
+      'Объем SKU (шт.)',
+      'Проверено (шт.)',
+      `${state.config.minorColumnTitle} (шт.)`,
+      `${state.config.minorColumnTitle} (%)`,
+      `Расчет некрит. на SKU (шт.)`,
+      `${state.config.criticalColumnTitle} (шт.)`,
+      `${state.config.criticalColumnTitle} (%)`,
+      `Расчет крит. на SKU (шт.)`,
+      'Выявленные дефекты (детализация)'
+    ];
+
+    const rows = [headers.map(esc).join(sep)];
+
+    batch.skus.forEach((sku, idx) => {
+      const checked = Number(sku.checkedQty) || 0;
+      const bQty = Number(sku.batchQty) || 0;
+      const t = getSkuTotals(sku);
+      const mPct = getPercentValue(t.minor, checked).toFixed(1).replace('.', ',');
+      const cPct = getPercentValue(t.critical, checked).toFixed(1).replace('.', ',');
+      const estM = estimateBatchDefects(t.minor, checked, bQty);
+      const estC = estimateBatchDefects(t.critical, checked, bQty);
+
+      const details = [];
+      state.config.criticalDefects.forEach((d) => {
+        const cnt = Number(sku.counts[d.id]) || 0;
+        if (cnt > 0) details.push(`[Крит] ${d.label}: ${cnt} шт.`);
+      });
+      state.config.minorDefects.forEach((d) => {
+        const cnt = Number(sku.counts[d.id]) || 0;
+        if (cnt > 0) details.push(`[Некрит] ${d.label}: ${cnt} шт.`);
+      });
+
+      const line = [
+        idx + 1,
+        batch.date || getTodayISO(),
+        batch.name || 'Без названия',
+        sku.name || 'Без названия',
+        bQty,
+        checked,
+        t.minor,
+        mPct + '%',
+        estM,
+        t.critical,
+        cPct + '%',
+        estC,
+        details.length > 0 ? details.join(' | ') : 'Без замечаний'
+      ];
+      rows.push(line.map(esc).join(sep));
+    });
+
+    const csvContent = '\uFEFF' + rows.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safeName = (batch.name || 'QC-report').replace(/[^\wа-яА-ЯёЁ-]+/g, '_');
+    a.href = url;
+    a.download = `${safeName}_${batch.date || getTodayISO()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Таблица Excel (.csv) скачана');
   }
 
   // Генерация PDF-акта формата A4 (Times New Roman, без упоминаний ISO 2859-1)
@@ -568,6 +659,11 @@
     `;
   }
 
+  function triggerPdfPrint() {
+    document.getElementById('printArea').innerHTML = buildPrintHtml();
+    window.print();
+  }
+
   function escapeHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -652,14 +748,20 @@
       render();
     });
 
-    // Добавление SKU
+    // Добавление SKU с мгновенной отрисовкой и прокруткой к новой позиции
     document.getElementById('btnAddSku').addEventListener('click', () => {
       const batch = getActiveBatch();
+      if (!Array.isArray(batch.skus)) batch.skus = [];
       const idx = batch.skus.length + 1;
-      batch.skus.push(createDefaultSku(`SKU #${idx}`, 0, 0));
+      const newSku = createDefaultSku(`SKU #${idx}`, 0, 0);
+      batch.skus.push(newSku);
       saveState();
       render();
-      showToast('Добавлен новый SKU');
+      showToast(`Добавлен SKU #${idx}`);
+      const addedCard = document.querySelector(`.sku-card[data-sku-id="${newSku.id}"]`);
+      if (addedCard) {
+        addedCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     });
 
     // Делегирование кликов и изменений в карточках SKU
@@ -850,59 +952,32 @@
       }
     });
 
-    // Печать / Сохранение PDF-акта
     const btnPrint = document.getElementById('btnPrintPdf');
     if (btnPrint) {
-      btnPrint.addEventListener('click', () => {
-        document.getElementById('printArea').innerHTML = buildPrintHtml();
-        window.print();
-      });
+      btnPrint.addEventListener('click', triggerPdfPrint);
     }
 
-    // Резервное копирование JSON
+    // Окно экспорта (Excel CSV и PDF-акт)
     document.getElementById('btnOpenBackup').addEventListener('click', () => {
       document.getElementById('backupModal').classList.remove('hidden');
     });
 
-    document.getElementById('btnExportJson').addEventListener('click', () => {
-      const dataStr = JSON.stringify(state, null, 2);
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `lash-qc-backup-${getTodayISO()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showToast('Резервная копия скачана');
-    });
+    const btnCsv = document.getElementById('btnExportCsv');
+    if (btnCsv) {
+      btnCsv.addEventListener('click', exportBatchToCsv);
+    }
 
-    document.getElementById('importJsonInput').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const imported = JSON.parse(ev.target.result);
-          if (!imported || !Array.isArray(imported.batches) || !imported.config) {
-            throw new Error('Неверный формат файла');
-          }
-          state = imported;
-          saveState();
-          render();
-          document.getElementById('backupModal').classList.add('hidden');
-          showToast('База восстановлена');
-        } catch (err) {
-          alert('Ошибка чтения файла: ' + err.message);
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = '';
-    });
+    const btnPdfDirect = document.getElementById('btnExportPdfDirect');
+    if (btnPdfDirect) {
+      btnPdfDirect.addEventListener('click', () => {
+        document.getElementById('backupModal').classList.add('hidden');
+        triggerPdfPrint();
+      });
+    }
 
     function updateOnlineStatus() {
       const pill = document.getElementById('offlineStatus');
+      if (!pill) return;
       if (navigator.onLine) {
         pill.textContent = 'ONLINE · КЭШ ГОТОВ';
         pill.className = 'status-pill online';
