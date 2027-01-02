@@ -8,12 +8,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="LashQC" />
   <title>LashQC — Инспекция качества</title>
-    <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <div id="app" class="app-shell">
+  <div id="app" class="app-shell no-print">
     <!-- Шапка приложения -->
     <header class="topbar">
       <div class="topbar-main">
@@ -25,6 +25,9 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button id="btnOpenGuide" class="icon-btn" aria-label="Памятка по нормам ISO" title="Памятка норм выборки">
+            <span class="mono" style="font-size:15px;font-weight:800;">?</span>
+          </button>
           <button id="btnOpenSettings" class="icon-btn" aria-label="Конструктор дефектов" title="Настроить справочник дефектов">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>
@@ -50,7 +53,7 @@
 
     <!-- Основной контент -->
     <main class="main-content">
-      <!-- Карточка параметров партии и калькулятор AQL -->
+      <!-- Карточка параметров партии и личный калькулятор-подсказка -->
       <section class="card batch-card">
         <div class="card-header-row">
           <input type="text" id="batchNameInput" class="inline-title-input" placeholder="Название партии / Фабрика / Инвойс" />
@@ -68,7 +71,7 @@
           </div>
         </div>
 
-        <!-- Пороги допустимого брака AQL -->
+        <!-- Пороги допустимого брака -->
         <div class="batch-meta-grid limits-grid">
           <div class="field-group">
             <label for="minorLimitInput">Лимит некрит. (%)</label>
@@ -80,17 +83,20 @@
           </div>
         </div>
 
-        <!-- Инфо-плашка стандарта ISO 2859-1 (AQL Level II) -->
+        <!-- Личная подсказка инспектора (не попадает в отчеты) -->
         <div id="aqlBanner" class="aql-banner">
           <div class="aql-row">
             <div>
-              <span class="aql-label">НОРМА ВЫБОРКИ · ISO 2859-1 (II):</span>
+              <span class="aql-label">ЛИЧНАЯ ПОДСКАЗКА · ISO 2859-1 (II) · НЕ В ОТЧЕТ:</span>
               <strong id="aqlSampleText" class="aql-value mono">—</strong>
             </div>
-            <span id="aqlCodeBadge" class="aql-badge mono">КОД —</span>
+            <button type="button" id="btnInlineGuide" class="aql-badge mono" title="Открыть полную памятку">ПАМЯТКА ↗</button>
+          </div>
+          <div id="aqlAllowedText" class="aql-subrow mono">
+            Допустимо в выборке: —
           </div>
           <div class="aql-subrow">
-            <span>Разрушающий тест (клей / пучок): <strong id="destructiveTestText" class="mono">1–3 шт. на SKU</strong></span>
+            <span>Разрушающий тест пинцетом/клеем: <strong id="destructiveTestText" class="mono">1–3 шт. на SKU</strong></span>
           </div>
         </div>
 
@@ -99,7 +105,7 @@
           <div id="boxCheckedStat" class="stat-box">
             <span class="stat-label">ПРОВЕРЕНО</span>
             <strong id="batchCheckedTotal" class="stat-num mono">0</strong>
-            <span id="batchCheckedHint" class="stat-sub mono">из 0 по норме</span>
+            <span id="batchCheckedHint" class="stat-sub mono">реком. 0 шт.</span>
           </div>
           <div id="boxMinorStat" class="stat-box status-ok">
             <div class="stat-top-row">
@@ -133,13 +139,60 @@
     <!-- Нижняя панель быстрого экспорта отчета -->
     <footer class="bottom-bar">
       <button id="btnOpenReport" class="btn btn-pink btn-block">
-        Сформировать краткий отчет ↗
+        Отчет и PDF-акт ↗
       </button>
     </footer>
   </div>
 
+  <!-- Область для печати PDF-акта (видна только при window.print) -->
+  <div id="printArea" class="print-only"></div>
+
+  <!-- Модальное окно: Памятка инспектора ISO 2859-1 -->
+  <div id="guideModal" class="modal hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>Памятка норм выборки</h3>
+        <button class="icon-btn close-modal" data-close="guideModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="helper-text">Международный стандарт выборочного контроля <strong>ISO 2859-1 (ANSI/ASQ Z1.4), Уровень II</strong>. Показывает, сколько штук реально нужно проверить от общего объема партии (вместо 10%) и сколько брака допустимо.</p>
+
+        <div class="guide-box">
+          <strong>Правило двух этапов в цеху:</strong>
+          <ul class="guide-list">
+            <li><strong>Визуал и маркировка:</strong> проверяется выборка по таблице ниже (для 35 001–150 000 шт. это ровно <strong>500 шт.</strong> суммарно по партии).</li>
+            <li><strong>Разрушающий тест (пинцет / клей):</strong> <strong>1–3 палетки на каждый SKU</strong> из глубины коробок.</li>
+            <li><strong>Расчет допустимого брака (Ac):</strong> округляется в меньшую сторону от вашего процента лимита (например, 1.5% от 500 шт. = <strong>макс. 7 шт.</strong>; 4.0% от 500 шт. = <strong>макс. 20 шт.</strong>).</li>
+          </ul>
+        </div>
+
+        <table class="iso-table mono">
+          <thead>
+            <tr>
+              <th>Объем партии</th>
+              <th>Выборка</th>
+              <th>Макс. 1.5%</th>
+              <th>Макс. 4.0%</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>501 – 1 200</td><td>80 шт.</td><td>1 шт.</td><td>3 шт.</td></tr>
+            <tr><td>1 201 – 3 200</td><td>125 шт.</td><td>1 шт.</td><td>5 шт.</td></tr>
+            <tr><td>3 201 – 10 000</td><td>200 шт.</td><td>3 шт.</td><td>8 шт.</td></tr>
+            <tr><td>10 001 – 35 000</td><td>315 шт.</td><td>4 шт.</td><td>12 шт.</td></tr>
+            <tr class="highlight-row"><td>35 001 – 150 000</td><td>500 шт.</td><td>7 шт.</td><td>20 шт.</td></tr>
+            <tr><td>150 001 – 500 000</td><td>800 шт.</td><td>12 шт.</td><td>32 шт.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-dark close-modal" data-close="guideModal">Понятно</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Модальное окно: Конструктор категорий и дефектов -->
-  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="settingsModal" class="modal hidden no-print" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-header">
         <h3>Конструктор таблицы</h3>
@@ -183,24 +236,25 @@
     </div>
   </div>
 
-  <!-- Модальное окно: Экспорт краткого отчета -->
-  <div id="reportModal" class="modal hidden" role="dialog" aria-modal="true">
+  <!-- Модальное окно: Экспорт краткого отчета и PDF -->
+  <div id="reportModal" class="modal hidden no-print" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3>Краткий отчет по партии</h3>
+        <h3>Отчет по партии</h3>
         <button class="icon-btn close-modal" data-close="reportModal">&times;</button>
       </div>
       <div class="modal-body">
         <textarea id="reportOutputText" class="report-textarea mono" readonly></textarea>
       </div>
-      <div class="modal-footer">
-        <button id="btnCopyReport" class="btn btn-pink btn-block">Скопировать в буфер</button>
+      <div class="modal-footer report-footer-btns">
+        <button id="btnPrintPdf" class="btn btn-dark">Сохранить PDF-акт</button>
+        <button id="btnCopyReport" class="btn btn-pink">Скопировать текст</button>
       </div>
     </div>
   </div>
 
   <!-- Модальное окно: Резервное копирование JSON -->
-  <div id="backupModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="backupModal" class="modal hidden no-print" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-header">
         <h3>Резервная копия (JSON)</h3>
@@ -220,7 +274,7 @@
   </div>
 
   <!-- Уведомление (Toast) -->
-  <div id="toast" class="toast hidden mono"></div>
+  <div id="toast" class="toast hidden mono no-print"></div>
 
   <script src="./app.js"></script>
 </body>
