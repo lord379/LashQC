@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lash-qc-v2.1.0';
+const CACHE_NAME = 'lash-qc-v2.2.0';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
