@@ -92,6 +92,7 @@
       parsed.batches.forEach((b) => {
         if (typeof b.minorLimit !== 'number') b.minorLimit = 4.0;
         if (typeof b.criticalLimit !== 'number') b.criticalLimit = 1.5;
+        if (!Array.isArray(b.skus)) b.skus = [];
       });
       return parsed;
     } catch (e) {
@@ -128,10 +129,6 @@
   function getPercentValue(part, whole) {
     if (!whole || whole <= 0) return 0;
     return (part / whole) * 100;
-  }
-
-  function formatPercent(part, whole) {
-    return getPercentValue(part, whole).toFixed(1) + '%';
   }
 
   function getLimitStatus(pct, limit) {
@@ -196,10 +193,21 @@
     document.getElementById('minorLimitInput').value = batch.minorLimit ?? 4.0;
     document.getElementById('criticalLimitInput').value = batch.criticalLimit ?? 1.5;
 
+    // Личная подсказка по нормам ISO 2859-1 (только на экране, не попадает в отчеты)
     const aql = calculateISO2859(batch.totalQty);
-    document.getElementById('aqlSampleText').textContent =
-      aql.sample > 0 ? `${aql.sample.toLocaleString('ru-RU')} шт.` : 'Введите объем партии';
-    document.getElementById('aqlCodeBadge').textContent = `КОД ${aql.code}`;
+    const sampleEl = document.getElementById('aqlSampleText');
+    const allowedEl = document.getElementById('aqlAllowedText');
+
+    if (aql.sample > 0) {
+      sampleEl.textContent = `Проверить ${aql.sample.toLocaleString('ru-RU')} шт. (Код ${aql.code})`;
+      const maxMinorPieces = Math.floor((aql.sample * (Number(batch.minorLimit) || 0)) / 100);
+      const maxCritPieces = Math.floor((aql.sample * (Number(batch.criticalLimit) || 0)) / 100);
+      allowedEl.textContent =
+        `Допустимо в выборке: некрит. до ${maxMinorPieces} шт. (${batch.minorLimit}%) · крит. до ${maxCritPieces} шт. (${batch.criticalLimit}%)`;
+    } else {
+      sampleEl.textContent = 'Введите объем партии';
+      allowedEl.textContent = 'Допустимо в выборке: —';
+    }
 
     const skuCount = batch.skus.length;
     document.getElementById('destructiveTestText').textContent =
@@ -228,7 +236,7 @@
     const critStatus = getLimitStatus(critPctVal, batch.criticalLimit);
 
     document.getElementById('batchCheckedTotal').textContent = sumChecked.toLocaleString('ru-RU');
-    document.getElementById('batchCheckedHint').textContent = `из ${aql.sample.toLocaleString('ru-RU')} по норме`;
+    document.getElementById('batchCheckedHint').textContent = `реком. ${aql.sample.toLocaleString('ru-RU')} шт.`;
 
     const boxMinor = document.getElementById('boxMinorStat');
     boxMinor.className = `stat-box ${minorStatus.cls}`;
@@ -284,9 +292,9 @@
           <div class="sku-title-row">
             <input type="text" class="sku-name-input" data-field="name" value="${escapeHtml(sku.name)}" placeholder="Название SKU / Артикул" />
             <div class="sku-order-btns">
-              <button class="mini-icon-btn" data-action="move-sku-up" ${idx === 0 ? 'disabled' : ''}>↑</button>
-              <button class="mini-icon-btn" data-action="move-sku-down" ${idx === batch.skus.length - 1 ? 'disabled' : ''}>↓</button>
-              <button class="mini-icon-btn danger" data-action="delete-sku">✕</button>
+              <button type="button" class="mini-icon-btn" data-action="move-sku-up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+              <button type="button" class="mini-icon-btn" data-action="move-sku-down" ${idx === batch.skus.length - 1 ? 'disabled' : ''}>↓</button>
+              <button type="button" class="mini-icon-btn danger" data-action="delete-sku">✕</button>
             </div>
           </div>
           <div class="sku-numbers-grid">
@@ -299,7 +307,7 @@
               <input type="number" inputmode="numeric" min="0" data-field="checkedQty" value="${sku.checkedQty || ''}" placeholder="0" />
             </div>
             <div class="sku-num-field">
-              <label>Норма AQL</label>
+              <label>Норма (шт.)</label>
               <input type="text" readonly value="${skuAql.sample} шт." tabindex="-1" style="background:#EFECE6;" />
             </div>
           </div>
@@ -387,11 +395,11 @@
     });
   }
 
+  // Текстовый отчет (БЕЗ упоминания ISO 2859-1 и рекомендуемой нормы выборки)
   function generateShortReport() {
     const batch = getActiveBatch();
     if (!batch) return '';
 
-    const aql = calculateISO2859(batch.totalQty);
     let totalChecked = 0;
     let totalMinor = 0;
     let totalCritical = 0;
@@ -421,7 +429,7 @@
         .join('\n');
 
       let block = `${i + 1}. ${sku.name || 'Без названия'}\n`;
-      block += `   Партия SKU: ${bQty.toLocaleString('ru-RU')} шт. | Проверено: ${checked.toLocaleString('ru-RU')} шт.\n`;
+      block += `   Объем SKU: ${bQty.toLocaleString('ru-RU')} шт. | Проверено: ${checked.toLocaleString('ru-RU')} шт.\n`;
       block += `   ${state.config.minorColumnTitle}: ${t.minor} шт. (${mPct.toFixed(1)}%)${mWarn}\n`;
       if (minorDetails) block += `${minorDetails}\n`;
       block += `   ${state.config.criticalColumnTitle}: ${t.critical} шт. (${cPct.toFixed(1)}%)${cWarn}`;
@@ -442,8 +450,8 @@
       `ОТЧЕТ ИНСПЕКЦИИ КАЧЕСТВА (QC)`,
       `Дата: ${batch.date || getTodayISO()}`,
       `Партия: ${batch.name || 'Без названия'}`,
-      `Объем партии: ${batchQty.toLocaleString('ru-RU')} шт. (Норма ISO 2859-1 II: ${aql.sample} шт., Код ${aql.code})`,
-      `Всего SKU: ${batch.skus.length} | Фактически проверено: ${totalChecked.toLocaleString('ru-RU')} шт.`,
+      `Объем партии: ${batchQty.toLocaleString('ru-RU')} шт.`,
+      `Всего SKU: ${batch.skus.length} | Проверено: ${totalChecked.toLocaleString('ru-RU')} шт.`,
       `----------------------------------------`,
       `ИТОГО ПО ПАРТИИ:`,
       `• ${state.config.minorColumnTitle}: ${totalMinor} шт. (${totalMinorPct.toFixed(1)}% / лимит ${batch.minorLimit}% — ${minorVerdict}) | ~${estMinor.toLocaleString('ru-RU')} шт. на партию`,
@@ -452,6 +460,112 @@
       `ДЕТАЛИЗАЦИЯ ПО SKU:`,
       skuLines.length > 0 ? skuLines.join('\n\n') : 'Нет добавленных SKU.'
     ].join('\n');
+  }
+
+  // Генерация PDF-акта формата A4 (Times New Roman, без упоминаний ISO 2859-1)
+  function buildPrintHtml() {
+    const batch = getActiveBatch();
+    if (!batch) return '';
+
+    let totalChecked = 0;
+    let totalMinor = 0;
+    let totalCritical = 0;
+
+    const rowsHtml = batch.skus.map((sku, idx) => {
+      const checked = Number(sku.checkedQty) || 0;
+      const bQty = Number(sku.batchQty) || 0;
+      const t = getSkuTotals(sku);
+
+      totalChecked += checked;
+      totalMinor += t.minor;
+      totalCritical += t.critical;
+
+      const mPct = getPercentValue(t.minor, checked);
+      const cPct = getPercentValue(t.critical, checked);
+
+      const defectBullets = [];
+      state.config.criticalDefects.forEach((d) => {
+        const cnt = Number(sku.counts[d.id]) || 0;
+        if (cnt > 0) defectBullets.push(`<li><strong>[Крит.]</strong> ${escapeHtml(d.label)}: ${cnt} шт.</li>`);
+      });
+      state.config.minorDefects.forEach((d) => {
+        const cnt = Number(sku.counts[d.id]) || 0;
+        if (cnt > 0) defectBullets.push(`<li>[Некрит.] ${escapeHtml(d.label)}: ${cnt} шт.</li>`);
+      });
+
+      const defectsCell = defectBullets.length > 0
+        ? `<ul class="pdf-defect-sublist">${defectBullets.join('')}</ul>`
+        : 'Замечаний не выявлено';
+
+      return `
+        <tr>
+          <td class="pdf-num">${idx + 1}</td>
+          <td><strong>${escapeHtml(sku.name || 'Без названия')}</strong><br/>${defectsCell}</td>
+          <td class="pdf-num">${bQty.toLocaleString('ru-RU')}</td>
+          <td class="pdf-num">${checked.toLocaleString('ru-RU')}</td>
+          <td class="pdf-num">${t.minor} шт.<br/>(${mPct.toFixed(1)}%)</td>
+          <td class="pdf-num">${t.critical} шт.<br/>(${cPct.toFixed(1)}%)</td>
+        </tr>
+      `;
+    }).join('');
+
+    const batchQty = Number(batch.totalQty) || 0;
+    const estMinor = estimateBatchDefects(totalMinor, totalChecked, batchQty);
+    const estCrit = estimateBatchDefects(totalCritical, totalChecked, batchQty);
+    const totalMinorPct = getPercentValue(totalMinor, totalChecked);
+    const totalCritPct = getPercentValue(totalCritical, totalChecked);
+
+    const minorVerdict = totalMinorPct > batch.minorLimit ? 'ПРЕВЫШЕН ДОПУСК' : 'В ПРЕДЕЛАХ ДОПУСКА';
+    const critVerdict = totalCritPct > batch.criticalLimit ? 'ПРЕВЫШЕН ДОПУСК' : 'В ПРЕДЕЛАХ ДОПУСКА';
+
+    return `
+      <div class="pdf-header">
+        <h1>АКТ ИНСПЕКЦИИ КАЧЕСТВА ПРОДУКЦИИ (QC)</h1>
+        <p>Партия: <strong>${escapeHtml(batch.name || 'Без названия')}</strong> · Дата проверки: <strong>${escapeHtml(batch.date || getTodayISO())}</strong></p>
+      </div>
+
+      <table class="pdf-meta-table">
+        <tr>
+          <td class="lbl">Общий объем партии</td>
+          <td>${batchQty.toLocaleString('ru-RU')} шт. (Позиций SKU: ${batch.skus.length})</td>
+        </tr>
+        <tr>
+          <td class="lbl">Объем проверенной выборки</td>
+          <td>${totalChecked.toLocaleString('ru-RU')} шт.</td>
+        </tr>
+        <tr>
+          <td class="lbl">${escapeHtml(state.config.minorColumnTitle)} (допуск до ${batch.minorLimit}%)</td>
+          <td><strong>${totalMinor} шт. (${totalMinorPct.toFixed(1)}%)</strong> — ${minorVerdict} (расчет на партию: ~${estMinor.toLocaleString('ru-RU')} шт.)</td>
+        </tr>
+        <tr>
+          <td class="lbl">${escapeHtml(state.config.criticalColumnTitle)} (допуск до ${batch.criticalLimit}%)</td>
+          <td><strong>${totalCritical} шт. (${totalCritPct.toFixed(1)}%)</strong> — ${critVerdict} (расчет на партию: ~${estCrit.toLocaleString('ru-RU')} шт.)</td>
+        </tr>
+      </table>
+
+      <div class="pdf-section-title">Детализация результатов проверки по SKU</div>
+
+      <table class="pdf-sku-table">
+        <thead>
+          <tr>
+            <th style="width:26pt;">№</th>
+            <th>Наименование SKU и выявленные дефекты</th>
+            <th style="width:65pt;">Партия (шт.)</th>
+            <th style="width:65pt;">Проверено (шт.)</th>
+            <th style="width:72pt;">${escapeHtml(state.config.minorColumnTitle)}</th>
+            <th style="width:72pt;">${escapeHtml(state.config.criticalColumnTitle)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml || '<tr><td colspan="6" class="pdf-num">Нет добавленных позиций</td></tr>'}
+        </tbody>
+      </table>
+
+      <div class="pdf-sign-row">
+        <div>Инспектор QC: _______________________</div>
+        <div>Представитель фабрики: _______________________</div>
+      </div>
+    `;
   }
 
   function escapeHtml(str) {
@@ -538,6 +652,7 @@
       render();
     });
 
+    // Добавление SKU
     document.getElementById('btnAddSku').addEventListener('click', () => {
       const batch = getActiveBatch();
       const idx = batch.skus.length + 1;
@@ -547,6 +662,7 @@
       showToast('Добавлен новый SKU');
     });
 
+    // Делегирование кликов и изменений в карточках SKU
     const skuContainer = document.getElementById('skuListContainer');
 
     skuContainer.addEventListener('click', (e) => {
@@ -620,10 +736,19 @@
       }
     });
 
+    // Закрытие модальных окон
     document.querySelectorAll('.close-modal').forEach((btn) => {
       btn.addEventListener('click', () => document.getElementById(btn.dataset.close).classList.add('hidden'));
     });
 
+    // Открытие памятки ISO
+    const openGuide = () => document.getElementById('guideModal').classList.remove('hidden');
+    const btnGuideTop = document.getElementById('btnOpenGuide');
+    const btnGuideInline = document.getElementById('btnInlineGuide');
+    if (btnGuideTop) btnGuideTop.addEventListener('click', openGuide);
+    if (btnGuideInline) btnGuideInline.addEventListener('click', openGuide);
+
+    // Открытие конструктора
     document.getElementById('btnOpenSettings').addEventListener('click', () => {
       renderConstructor();
       document.getElementById('settingsModal').classList.remove('hidden');
@@ -706,6 +831,7 @@
       showToast('Справочник сброшен');
     });
 
+    // Открытие окна отчета и PDF
     document.getElementById('btnOpenReport').addEventListener('click', () => {
       document.getElementById('reportOutputText').value = generateShortReport();
       document.getElementById('reportModal').classList.remove('hidden');
@@ -715,15 +841,25 @@
       const text = document.getElementById('reportOutputText').value;
       try {
         await navigator.clipboard.writeText(text);
-        showToast('Отчет скопирован в буфер');
+        showToast('Текст отчета скопирован');
       } catch (err) {
         const ta = document.getElementById('reportOutputText');
         ta.select();
         document.execCommand('copy');
-        showToast('Отчет скопирован');
+        showToast('Текст отчета скопирован');
       }
     });
 
+    // Печать / Сохранение PDF-акта
+    const btnPrint = document.getElementById('btnPrintPdf');
+    if (btnPrint) {
+      btnPrint.addEventListener('click', () => {
+        document.getElementById('printArea').innerHTML = buildPrintHtml();
+        window.print();
+      });
+    }
+
+    // Резервное копирование JSON
     document.getElementById('btnOpenBackup').addEventListener('click', () => {
       document.getElementById('backupModal').classList.remove('hidden');
     });
