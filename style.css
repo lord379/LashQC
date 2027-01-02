@@ -1029,3 +1029,8 @@ body {
     font-size: 11pt;
   }
 }
+.status-bar-row {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: -4px;
+}
